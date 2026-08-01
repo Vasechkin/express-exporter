@@ -1,0 +1,16 @@
+{
+  "url": "https://corp.express/",
+  "days": 10,
+  "headless": false,
+  "selectors": {
+    "chatList": "",
+    "chatItem": "",
+    "chatTitle": "",
+    "messageList": "",
+    "message": "",
+    "messageAuthor": "",
+    "messageTime": "",
+    "messageText": "",
+    "attachment": ""
+  }
+}

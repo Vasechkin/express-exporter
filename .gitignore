@@ -1,0 +1,12 @@
+.browser-profile/
+exports/
+diagnostics/
+node_modules/
+
+# Локальные и конфиденциальные данные
+.browser-profile/
+exports/
+diagnostics/
+node_modules/
+config.json
+.DS_Store
