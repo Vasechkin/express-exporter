@@ -79,24 +79,30 @@ const context = await chromium.launchPersistentContext(profileDir, {
   chromiumSandbox: true,
   executablePath: cfg.headless && fssync.existsSync(bundledExecutablePath) ? bundledExecutablePath : executablePath,
   acceptDownloads: true,
-  viewport: { width: 1440, height: 1000 },
-  args: ['--disable-blink-features=AutomationControlled']
+  viewport: { width: 1440, height: 1000 }
 });
-const page = context.pages()[0] || await context.newPage();
+let page = context.pages()[0] || await context.newPage();
 page.setDefaultTimeout(8000);
 page.setDefaultNavigationTimeout(60000);
 try {
   await page.goto(cfg.url, { waitUntil: 'commit', timeout: 60000 });
 } catch (error) {
-  const current = page.url();
-  if (!current || current === 'about:blank') throw error;
-  console.warn(`Страница загружается медленно (${error.message}). Продолжаю с открытой вкладкой: ${current}`);
+  await page.waitForTimeout(3000).catch(() => {});
+  let current = page.url();
+  if (!current || current === 'about:blank') {
+    await page.evaluate(url => { window.location.href = url; }, cfg.url).catch(() => {});
+    await page.waitForTimeout(3000).catch(() => {});
+    current = page.url();
+  }
+  console.warn(`Переход был прерван корпоративным редиректом (${error.message}). Продолжаю с открытой вкладкой: ${current || 'about:blank'}`);
 }
 await page.waitForTimeout(2500);
+const redirectedPage = context.pages().findLast(tab => tab.url() && tab.url() !== 'about:blank');
+if (redirectedPage) page = redirectedPage;
 
 if (!cfg.headless) {
   const rl = readline.createInterface({ input, output });
-  console.log('\nВойдите в eXpress и дождитесь появления списка чатов.');
+  console.log(`\nВойдите в eXpress и дождитесь появления списка чатов. Если страница не открылась автоматически, введите в адресной строке: ${cfg.url}`);
   await rl.question('После этого нажмите Enter здесь… ');
   rl.close();
 }
