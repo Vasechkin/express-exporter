@@ -8,6 +8,7 @@
     "chatTitle": "",
     "messageList": "",
     "message": "",
+    "systemEvent": "",
     "messageAuthor": "",
     "messageTime": "",
     "messageText": "",

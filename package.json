@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "export": "node export-express.mjs"
+    "export": "node export-express.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "playwright": "^1.54.0"
