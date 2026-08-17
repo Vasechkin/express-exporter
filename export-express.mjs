@@ -13,13 +13,7 @@ const require = createRequire(import.meta.url);
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 function loadPlaywright() {
-  const candidates = [
-    'playwright',
-    '/Users/podmarev/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'
-  ];
-  for (const candidate of candidates) {
-    try { return require(candidate); } catch {}
-  }
+  try { return require('playwright'); } catch {}
   throw new Error('Не найден Playwright. Выполните npm install в папке скрипта.');
 }
 
@@ -37,11 +31,10 @@ const cli = argsOf(process.argv.slice(2));
 if (process.argv.includes('--help')) {
   console.log(`Экспорт eXpress Web
 
-  ./run.command [--url URL] [--days 10] [--max-chats N] [--output ПАПКА]
-  ./run.command --diagnose [--url URL]
+  ./run.command [--days 10] [--max-chats N] [--output ПАПКА]
+  ./run.command --diagnose
 
 Параметры:
-  --url       адрес вашей Web-версии eXpress
   --days      глубина экспорта в днях (по умолчанию 10)
   --max-chats ограничить число чатов для быстрой проверки
   --output    папка результата
@@ -53,12 +46,13 @@ const configPath = path.join(ROOT, 'config.json');
 let fileConfig = {};
 try { fileConfig = JSON.parse(await fs.readFile(configPath, 'utf8')); } catch {}
 const cfg = {
-  url: cli.url || fileConfig.url || 'https://corp.express/',
+  url: fileConfig.url || '',
   days: Number(cli.days || fileConfig.days || 10),
   maxChats: Number(cli['max-chats'] || 0),
   headless: cli.headless === 'true' || fileConfig.headless === true,
   selectors: fileConfig.selectors || {}
 };
+if (!cfg.url) throw new Error('Укажите URL eXpress в локальном config.json (см. config.example.json).');
 if (!Number.isFinite(cfg.days) || cfg.days < 1) throw new Error('--days должен быть положительным числом');
 
 const cutoff = new Date(Date.now() - cfg.days * 86400000);
@@ -522,7 +516,13 @@ for (let round = 0; round < 500 && chatListStalls < 4; round++) {
         await sleep(700);
       }
 
-      const selected = [...collected.values()].filter(m => !m.timestamp || new Date(m.timestamp) >= cutoff).sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+      const selected = [...collected.values()]
+        .filter(m => m.timestamp && new Date(m.timestamp) >= cutoff)
+        .sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+      if (selected.length === 0) {
+        console.log(`  Пропущен: нет сообщений за последние ${cfg.days} дн.`);
+        continue;
+      }
       const lastAuthorBySide = new Map();
       for (const msg of selected) {
         if (msg.author) lastAuthorBySide.set(msg.side, msg.author);
@@ -569,7 +569,7 @@ const manifest = {
   chats: chatStats.length,
   messages: seenMessages.size,
   chat_stats: chatStats,
-  notes: ['Сообщения без распознанной даты сохранены, чтобы не потерять данные.', 'Применяются ограничения доступа, заданные eXpress и организацией.']
+  notes: ['Чаты без сообщений в заданном периоде и сообщения без распознанной даты не экспортируются.', 'Применяются ограничения доступа, заданные eXpress и организацией.']
 };
 await fs.writeFile(path.join(exportDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 if (manifest.messages === 0) {
