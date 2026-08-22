@@ -2,11 +2,13 @@
 exports/
 diagnostics/
 node_modules/
-
-# Локальные и конфиденциальные данные
-.browser-profile/
-exports/
-diagnostics/
-node_modules/
 config.json
+config.local.json
+.env
+.env.*
+!.env.example
+cookies*.json
+auth*.json
+storage-state*.json
+*.log
 .DS_Store

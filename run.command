@@ -2,10 +2,11 @@
 set -e
 cd "${0:A:h}"
 
-CODEX_NODE="/Users/podmarev/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"
-CODEX_MODULES="/Users/podmarev/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"
-CODEX_PNPM="/Users/podmarev/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/fallback/pnpm"
 NODE_BIN="$(command -v node || true)"
+CODEX_RUNTIME_DIR="${CODEX_PRIMARY_RUNTIME_DIR:-${HOME}/.cache/codex-runtimes/codex-primary-runtime/dependencies}"
+CODEX_NODE="${CODEX_RUNTIME_DIR}/node/bin/node"
+CODEX_PLAYWRIGHT="${CODEX_RUNTIME_DIR}/node/node_modules/playwright"
+CODEX_PNPM="${CODEX_RUNTIME_DIR}/bin/fallback/pnpm"
 [[ -z "$NODE_BIN" && -x "$CODEX_NODE" ]] && NODE_BIN="$CODEX_NODE"
 
 if [[ -z "$NODE_BIN" ]]; then
@@ -13,7 +14,12 @@ if [[ -z "$NODE_BIN" ]]; then
   exit 1
 fi
 
-if [[ ! -d node_modules/playwright && ! -d "$CODEX_MODULES" ]]; then
+if [[ "$1" == "--help" ]]; then
+  "$NODE_BIN" export-express.mjs --help
+  exit 0
+fi
+
+if [[ ! -d node_modules/playwright && ! -d "$CODEX_PLAYWRIGHT" ]]; then
   echo "Первый запуск: устанавливаю компонент управления браузером…"
   if command -v npm >/dev/null; then
     npm install
@@ -25,4 +31,5 @@ if [[ ! -d node_modules/playwright && ! -d "$CODEX_MODULES" ]]; then
   fi
 fi
 
+[[ -d "$CODEX_PLAYWRIGHT" ]] && export EXPRESS_EXPORTER_PLAYWRIGHT="$CODEX_PLAYWRIGHT"
 "$NODE_BIN" export-express.mjs "$@"

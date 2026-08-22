@@ -21,11 +21,7 @@ const require = createRequire(import.meta.url);
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 function loadPlaywright() {
-  const candidates = [
-    'playwright',
-    '/Users/podmarev/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'
-  ];
-  for (const candidate of candidates) {
+  for (const candidate of ['playwright', process.env.EXPRESS_EXPORTER_PLAYWRIGHT].filter(Boolean)) {
     try { return require(candidate); } catch {}
   }
   throw new Error('Не найден Playwright. Выполните npm install в папке скрипта.');
@@ -40,7 +36,7 @@ if (process.argv.includes('--help')) {
   ./run.command --diagnose [--url URL]
 
 Параметры:
-  --url       адрес вашей Web-версии eXpress
+  --url       адрес Web-версии eXpress; переопределяет config.json
   --days      глубина экспорта в днях (по умолчанию 10)
   --chat-id   экспортировать только указанный chat ID (исходный или ID из manifest.json)
   --all-history загрузить всю доступную историю; обычно используется с --chat-id
@@ -54,7 +50,7 @@ const configPath = path.join(ROOT, 'config.json');
 let fileConfig = {};
 try { fileConfig = JSON.parse(await fs.readFile(configPath, 'utf8')); } catch {}
 const cfg = {
-  url: cli.url || fileConfig.url || 'https://corp.express/',
+  url: cli.url || fileConfig.url || '',
   days: Number(cli.days || fileConfig.days || 10),
   chatId: String(cli['chat-id'] || fileConfig.chatId || '').trim() || null,
   allHistory: cli['all-history'] === true || cli['all-history'] === 'true' || fileConfig.allHistory === true,
@@ -62,6 +58,7 @@ const cfg = {
   headless: cli.headless === 'true' || fileConfig.headless === true,
   selectors: fileConfig.selectors || {}
 };
+if (!cfg.url) throw new Error('Укажите URL eXpress в локальном config.json (см. config.example.json).');
 if (!Number.isFinite(cfg.days) || cfg.days < 1) throw new Error('--days должен быть положительным числом');
 if (cfg.allHistory && !cfg.chatId) throw new Error('--all-history требует --chat-id, чтобы случайно не выгрузить всю переписку');
 
@@ -637,6 +634,10 @@ for (let round = 0; round < 500 && chatListStalls < 4; round++) {
       }
 
       const selected = collectedRecords.filter(m => !cutoff || !m.timestamp || new Date(m.timestamp) >= cutoff).sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+      if (selected.length === 0) {
+        console.log(`  Пропущен: нет сообщений за последние ${cfg.days} дн.`);
+        continue;
+      }
       const lastAuthorBySide = new Map();
       for (const msg of selected) {
         if (msg.author) lastAuthorBySide.set(msg.side, msg.author);
@@ -699,7 +700,7 @@ const manifest = {
   chats: chatStats.length,
   messages: seenMessages.size,
   chat_stats: chatStats,
-  notes: ['Сообщения без распознанной даты сохранены, чтобы не потерять данные.', 'Применяются ограничения доступа, заданные eXpress и организацией.']
+  notes: ['Чаты без сообщений в заданном периоде и сообщения без распознанной даты не экспортируются.', 'Применяются ограничения доступа, заданные eXpress и организацией.']
 };
 await fs.writeFile(path.join(exportDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 if (manifest.messages === 0) {
