@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { argsOf, chatIdentityMatches, hash, parseMessageTimestamp, parseRuDate } from './export-utils.mjs';
+import {
+  argsOf,
+  chatIdentityMatches,
+  chatMessagesAreOlderThanCutoff,
+  hash,
+  isChatPreviewOlderThanCutoff,
+  parseMessageTimestamp,
+  parseRuDate
+} from './export-utils.mjs';
 
 test('boolean and valued CLI options are parsed', () => {
   assert.deepEqual(argsOf(['--chat-id', 'abc', '--all-history', '--headless', 'true']), {
@@ -36,4 +44,30 @@ test('visible minute timestamp is labelled as minute precision', () => {
 test('AM/PM UI makes ambiguous slash dates month-first', () => {
   const parsed = parseMessageTimestamp('08/03/2026', '09:12 AM', null);
   assert.equal(parsed.timestamp.includes('2026-08-03T'), true);
+});
+
+test('chat preview stops only after the complete preview day is before cutoff', () => {
+  const cutoff = new Date('2026-08-12T07:24:28.987Z');
+  const now = new Date('2026-08-22T08:00:00.000Z');
+  assert.equal(isChatPreviewOlderThanCutoff('08/11/2026', cutoff, now), true);
+  assert.equal(isChatPreviewOlderThanCutoff('08/12/2026', cutoff, now), false);
+  assert.equal(isChatPreviewOlderThanCutoff('10:15 AM', cutoff, now), false);
+  assert.equal(isChatPreviewOlderThanCutoff('вчера', cutoff, now), false);
+});
+
+test('message fallback stops only when every message has a known old timestamp', () => {
+  const cutoff = new Date('2026-08-12T07:24:28.987Z');
+  assert.equal(chatMessagesAreOlderThanCutoff([
+    { timestamp: '2026-08-10T12:00:00.000Z' },
+    { timestamp: '2026-08-11T18:00:00.000Z' }
+  ], cutoff), true);
+  assert.equal(chatMessagesAreOlderThanCutoff([
+    { timestamp: '2026-08-11T18:00:00.000Z' },
+    { timestamp: '2026-08-12T08:00:00.000Z' }
+  ], cutoff), false);
+  assert.equal(chatMessagesAreOlderThanCutoff([
+    { timestamp: '2026-08-11T18:00:00.000Z' },
+    { timestamp: null }
+  ], cutoff), false);
+  assert.equal(chatMessagesAreOlderThanCutoff([], cutoff), false);
 });

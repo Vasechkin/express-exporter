@@ -91,3 +91,32 @@ export function parseMessageTimestamp(rawDate, rawTime, machineTime = null, now 
   const fallback = iso(rawTime) || date?.toISOString() || null;
   return { timestamp: fallback, precision: fallback ? 'day' : null, source: fallback ? 'visible' : null };
 }
+
+export function isChatPreviewOlderThanCutoff(rawPreview, cutoff, now = new Date()) {
+  const boundary = cutoff instanceof Date ? cutoff : new Date(cutoff);
+  if (Number.isNaN(+boundary)) return false;
+  const preview = String(rawPreview || '').trim();
+  if (!preview || /^\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?$/i.test(preview)) return false;
+  const candidates = [
+    parseRuDate(preview, now, false),
+    parseRuDate(preview, now, true)
+  ].filter((date, index, dates) => date && dates.findIndex(other => +other === +date) === index);
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+  // Ambiguous slash dates may be DD/MM or MM/DD. Prefer the newest
+  // non-future interpretation, which is conservative near the cutoff.
+  const date = candidates.filter(candidate => candidate <= endOfToday).sort((a, b) => b - a)[0];
+  if (!date) return false;
+  // The chat list usually shows only a calendar date. Stop only when that
+  // entire day is outside the requested period, never in the middle of it.
+  date.setHours(23, 59, 59, 999);
+  return date < boundary;
+}
+
+export function chatMessagesAreOlderThanCutoff(messages, cutoff) {
+  const boundary = cutoff instanceof Date ? cutoff : new Date(cutoff);
+  if (Number.isNaN(+boundary) || !Array.isArray(messages) || messages.length === 0) return false;
+  const timestamps = messages.map(message => message?.timestamp);
+  if (timestamps.some(timestamp => !timestamp || Number.isNaN(+new Date(timestamp)))) return false;
+  return timestamps.every(timestamp => new Date(timestamp) < boundary);
+}
