@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   argsOf,
   chatIdentityMatches,
@@ -14,6 +16,13 @@ test('boolean and valued CLI options are parsed', () => {
   assert.deepEqual(argsOf(['--chat-id', 'abc', '--all-history', '--headless', 'true']), {
     'chat-id': 'abc', 'all-history': true, headless: 'true'
   });
+});
+
+test('unattended interactive export fails before opening a browser', () => {
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./export-express.mjs', import.meta.url)),
+    '--url', 'https://example.invalid', '--headless', 'false'], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Ручной вход требует интерактивного терминала/);
 });
 
 test('exported chat ID remains compatible with title-based IDs', () => {

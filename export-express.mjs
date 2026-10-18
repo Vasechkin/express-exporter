@@ -55,12 +55,15 @@ const cfg = {
   chatId: String(cli['chat-id'] || fileConfig.chatId || '').trim() || null,
   allHistory: cli['all-history'] === true || cli['all-history'] === 'true' || fileConfig.allHistory === true,
   maxChats: Number(cli['max-chats'] || 0),
-  headless: cli.headless === 'true' || fileConfig.headless === true,
+  headless: cli.headless === undefined ? fileConfig.headless === true : cli.headless === 'true',
   selectors: fileConfig.selectors || {}
 };
 if (!cfg.url) throw new Error('Укажите URL eXpress в локальном config.json (см. config.example.json).');
 if (!Number.isFinite(cfg.days) || cfg.days < 1) throw new Error('--days должен быть положительным числом');
 if (cfg.allHistory && !cfg.chatId) throw new Error('--all-history требует --chat-id, чтобы случайно не выгрузить всю переписку');
+if (!cfg.headless && !input.isTTY) {
+  throw new Error('Ручной вход требует интерактивного терминала. Для автоматического запуска используйте --headless true; сначала сохраните авторизацию через --headless false в терминале.');
+}
 
 const cutoff = cfg.allHistory ? null : new Date(Date.now() - cfg.days * 86400000);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -286,7 +289,13 @@ if (cli.diagnose) {
 let chatItemSelector = await pickSelector('chatItem', 2);
 let chatListSelector = await pickSelector('chatList', 1);
 if (!chatItemSelector) {
+  const loginRequired = /Select login method|QR code login|Выберите способ входа|Вход по QR/i.test(
+    await page.locator('body').innerText().catch(() => ''));
   await makeDiagnostics();
+  await context.close();
+  if (loginRequired) {
+    throw new Error('Сессия eXpress не авторизована. Запустите --headless false в терминале, войдите и дождитесь списка чатов.');
+  }
   throw new Error('Не удалось найти элементы чатов. Создана папка diagnostics.');
 }
 
