@@ -10,10 +10,8 @@ import { fileURLToPath } from 'node:url';
 import {
   argsOf,
   chatIdentityMatches,
-  chatMessagesAreOlderThanCutoff,
   hash,
   iso,
-  isChatPreviewOlderThanCutoff,
   parseMessageTimestamp
 } from './export-utils.mjs';
 
@@ -568,24 +566,6 @@ for (let round = 0; round < 500 && chatListStalls < 4; round++) {
     const identitySource = stableIdentity || title;
     const chatKey = hash(identitySource);
     if (seenChats.has(chatKey)) continue;
-    const previewTime = await item.locator('.chat-list-entry__time,[data-testid*="time" i],[class*="chat" i][class*="time" i]').first().innerText().catch(() => '');
-    const isPinned = await item.evaluate(el => {
-      const attributes = [el, ...el.querySelectorAll('*')].flatMap(node => [
-        node.getAttribute?.('class'),
-        node.getAttribute?.('aria-label'),
-        node.getAttribute?.('title'),
-        node.getAttribute?.('data-testid'),
-        node.getAttribute?.('data-qa'),
-        node.getAttribute?.('href')
-      ]).filter(value => typeof value === 'string').join(' ');
-      return /(?:^|[-_\s])pin(?:ned)?(?:$|[-_\s])/i.test(attributes) || /закреп/i.test(attributes);
-    }).catch(() => false);
-    if (!cfg.chatId && cutoff && !isPinned && isChatPreviewOlderThanCutoff(previewTime, cutoff)) {
-      stoppedAtCutoff = true;
-      cutoffBoundary = { chat_id: chatKey, title, source: 'chat_preview', preview_time: previewTime.trim() || null };
-      console.log(`Граница периода достигнута: ${title}, последнее сообщение ${previewTime.trim()}. Остальные чаты не проверяются.`);
-      break chatItems;
-    }
     seenChats.add(chatKey);
     processedThisRound++;
     if (!chatIdentityMatches(cfg.chatId, identitySource, chatKey)) continue;
@@ -631,17 +611,9 @@ for (let round = 0; round < 500 && chatListStalls < 4; round++) {
         if (cfg.allHistory && pass > 0 && pass % 10 === 0) console.log(`  загружено событий: ${collected.size}; самая ранняя дата: ${oldest || 'не распознана'}`);
         await sleep(cfg.allHistory ? 1200 : 700);
       }
-      requestedChatComplete = !cfg.allHistory || topStalls >= 3;
+      requestedChatComplete = Boolean((cutoff && oldest && new Date(oldest) < cutoff) || topStalls >= 3);
 
       const collectedRecords = [...collected.values()];
-      if (!cfg.chatId && cutoff && !isPinned && chatMessagesAreOlderThanCutoff(collectedRecords, cutoff)) {
-        const latestTimestamp = collectedRecords.map(message => message.timestamp).sort().at(-1);
-        stoppedAtCutoff = true;
-        cutoffBoundary = { chat_id: chatKey, title, source: 'messages', latest_timestamp: latestTimestamp };
-        console.log(`Граница периода достигнута: ${title}, последнее сообщение ${latestTimestamp}. Остальные чаты не проверяются.`);
-        break chatItems;
-      }
-
       const selected = collectedRecords.filter(m => !cutoff || !m.timestamp || new Date(m.timestamp) >= cutoff).sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
       if (selected.length === 0) {
         console.log(`  Пропущен: нет сообщений за последние ${cfg.days} дн.`);
@@ -679,7 +651,6 @@ for (let round = 0; round < 500 && chatListStalls < 4; round++) {
       await append(errorsPath, { type: 'chat', chat_id: chatKey, title, error: String(error.message || error) });
     }
   }
-  if (stoppedAtCutoff) break;
   if (cfg.chatId && requestedChatFound) break;
   chatListStalls = processedThisRound ? 0 : chatListStalls + 1;
   let state = await scrollAncestorOf(chatItemSelector, 'down');

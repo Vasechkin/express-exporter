@@ -103,12 +103,12 @@ export function isChatPreviewOlderThanCutoff(rawPreview, cutoff, now = new Date(
   ].filter((date, index, dates) => date && dates.findIndex(other => +other === +date) === index);
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);
-  // Ambiguous slash dates may be DD/MM or MM/DD. Prefer the newest
-  // non-future interpretation, which is conservative near the cutoff.
+  // Неоднозначная дата может быть в формате ДД/ММ или ММ/ДД. Выбираем
+  // ближайший вариант, который не относится к будущему.
   const date = candidates.filter(candidate => candidate <= endOfToday).sort((a, b) => b - a)[0];
   if (!date) return false;
-  // The chat list usually shows only a calendar date. Stop only when that
-  // entire day is outside the requested period, never in the middle of it.
+  // В списке чатов обычно указана только дата. Считаем её старой,
+  // только если весь календарный день находится до границы периода.
   date.setHours(23, 59, 59, 999);
   return date < boundary;
 }
