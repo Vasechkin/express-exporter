@@ -1,16 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   argsOf,
   chatIdentityMatches,
+  exportDirectoryHasData,
   chatMessagesAreOlderThanCutoff,
   hash,
   isChatPreviewOlderThanCutoff,
   parseMessageTimestamp,
   parseRuDate
 } from './export-utils.mjs';
+
+test('повторный экспорт не смешивается с прежними данными', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'express-output-'));
+  try {
+    await fs.mkdir(path.join(directory, 'yandex-mail'));
+    await fs.writeFile(path.join(directory, 'yandex-mail', 'messages.jsonl'), '{}');
+    assert.equal(await exportDirectoryHasData(directory), false);
+    await fs.writeFile(path.join(directory, 'messages.jsonl'), '');
+    assert.equal(await exportDirectoryHasData(directory), true);
+    await fs.unlink(path.join(directory, 'messages.jsonl'));
+    await fs.mkdir(path.join(directory, 'chats'));
+    await fs.writeFile(path.join(directory, 'chats', 'old.md'), 'x');
+    assert.equal(await exportDirectoryHasData(directory), true);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
 
 test('boolean and valued CLI options are parsed', () => {
   assert.deepEqual(argsOf(['--chat-id', 'abc', '--all-history', '--headless', 'true']), {

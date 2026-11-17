@@ -1,4 +1,21 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+export async function exportDirectoryHasData(directory) {
+  // Проверяем только файлы и каталоги самого экспортёра; почтовые данные не затрагиваем.
+  for (const name of ['messages.jsonl', 'manifest.json', 'attachments.jsonl', 'errors.jsonl']) {
+    try { await fs.access(path.join(directory, name)); return true; }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  for (const name of ['chats', 'attachments']) {
+    try {
+      const entries = await fs.readdir(path.join(directory, name));
+      if (entries.length) return true;
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  return false;
+}
 
 export function argsOf(argv) {
   const out = {};

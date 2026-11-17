@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   argsOf,
   chatIdentityMatches,
+  exportDirectoryHasData,
   hash,
   iso,
   parseMessageTimestamp
@@ -68,6 +69,9 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const exportDir = path.resolve(cli.output || path.join(ROOT, 'exports', `express-${stamp}`));
 const profileDir = path.join(ROOT, '.browser-profile');
 await fs.mkdir(exportDir, { recursive: true });
+if (!cli.diagnose && await exportDirectoryHasData(exportDir)) {
+  throw new Error('Каталог уже содержит данные экспорта. Укажите новую папку через --output, чтобы сохранить предыдущую выгрузку.');
+}
 
 const { chromium } = loadPlaywright();
 const executableCandidates = [
